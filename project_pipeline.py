@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Optional, Sequence
 import torch
 from transformers import (AutoTokenizer, AutoModelForMaskedLM, AutoModelForSequenceClassification,
-                          EarlyStoppingCallback, Trainer, TrainingArguments)
+                          EarlyStoppingCallback, Trainer, TrainingArguments, set_seed)
 from torch.utils.data import random_split
 from safetensors.torch import load_file
 import warnings
@@ -43,6 +43,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--learning-rate-dis", type=float, default=5e-4)
     parser.add_argument("--weight-decay-dis", type=float, default=0.0)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--training-seed",
+        type=int,
+        default=None,
+        help="Student initialization and training seed; --seed still controls dataset splits.",
+    )
     parser.add_argument("--alpha", type=float, default=.5)
     parser.add_argument("--temperature", type=float, default=2.)
     parser.add_argument("--patience-da", type=int, default=5)
@@ -425,6 +431,10 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
 
 
         ### Student model(s) ###
+        if args.training_seed is not None:
+            set_seed(args.training_seed)
+            print(f"Student training seed: {args.training_seed}; dataset split seed: {args.seed}")
+
         embed_dim_L = 256   # Set the embedding dimension for student models
         embed_dim_M = 64    # should be derived from something specific
         embed_dim_S = 16    # but for now this works
@@ -530,6 +540,10 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
                 save_total_limit=2,
                 remove_unused_columns=False,
                 label_names=["labels"],
+                **(
+                    {"seed": args.training_seed, "data_seed": args.training_seed}
+                    if args.training_seed is not None else {}
+                ),
                 )
             callback_args_DIS = [EarlyStoppingCallback(early_stopping_patience=args.patience_dis)]
             
