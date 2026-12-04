@@ -10,7 +10,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-OUT = Path("C:/Users/jensh/Desktop/DL_RESULTS/noDA/OUTPUT/")
+OUT = Path(r"C:\Users\Daniel\Desktop\Programmos\Kandidat\Deep Learning\Exam\Saved_Models")
 LABELS = ["toxic", "severe_toxic", "obscene", "threat", "insult", "identity_hate"]
 
 KEYS = {

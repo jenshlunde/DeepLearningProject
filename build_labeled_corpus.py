@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 # open all the files
-data_path = Path(r"C:\Users\jensh\Desktop\Kaggle_disord_data_v3\jigsaw-toxic-comment-classification-challenge\versions\1")
+data_path = Path(r"C:\Users\Daniel\Desktop\Programmos\Kandidat\Deep Learning\Exam\Dataset\Data")
 train_df = pd.read_csv(data_path / "train.csv")
 test_text = pd.read_csv(data_path / "test.csv")
 test_labels = pd.read_csv(data_path / "test_labels.csv")
