@@ -73,7 +73,7 @@ def main():
     import torch
     from torch.utils.data import random_split
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
-    import jsonDataset
+    from moderation.data import jsonDataset
 
     dest = OUT / "diagnostics"
     dest.mkdir(exist_ok=True)

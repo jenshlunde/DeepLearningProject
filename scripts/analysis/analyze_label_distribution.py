@@ -7,7 +7,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-import data_splits
+from moderation.data import data_splits
 
 # Labels in the dataset
 LABELS = (
@@ -24,7 +24,7 @@ def main():
     # set arguments
     parser = argparse.ArgumentParser()
     parser.add_argument("--train", type=Path, required=True)
-    parser.add_argument("--out", type=Path, default=Path("data_analysis"))
+    parser.add_argument("--out", type=Path, default=Path("outputs/analysis"))
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
 

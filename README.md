@@ -37,6 +37,18 @@ ModelSetup:
 -------------------------------------------------------------------------
 I tried giving more comments to mlp and transformers, but please also help make it more understandable if you can. I think it would be good to really make it explicit that we understand what we are doing here and why
 
+
 ModelFunction:
 -------------------------------------------------------------------------
-681-702: Delete DistillationTrainer as it is never used
+All of these are unused as we instead use Trainer from huggingface
+- train_model_unsupervised
+- validate_model_unsupervised
+- train_model_supervised
+- validate_model_supervised
+- test_model_supervised
+- train_model_distill
+- validate_model_distillation
+- eval_sigmoid_05
+
+Also delete
+- DistillationTrainer, because DualDistillationTrainer is the one used

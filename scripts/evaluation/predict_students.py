@@ -1,5 +1,5 @@
 """Save per-sample test-set probabilities for the teacher and all 18 students.
-Run from the project folder:  CUDA_VISIBLE_DEVICES=1 python predict_students.py
+Run from the project folder:  CUDA_VISIBLE_DEVICES=1 python -m scripts.evaluation.predict_students
 Output: OUTPUT/predictions/<model>.npy  (N x 6 sigmoid probabilities) + labels.npy
 Row i is always test sample i (the test set is not shuffled)."""
 import json
@@ -11,8 +11,8 @@ from safetensors.torch import load_file
 from torch.utils.data import DataLoader
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-import jsonDataset
-import modelSetups
+from moderation.data import jsonDataset
+from moderation.models import modelSetups
 
 OUT = Path("/home/dl08e26/OUTPUT")
 TEST = Path("/home/dl08e26/DATA/jigsaw-toxic-comment-classification-challenge/versions/1/jigsaw_data_test.jsonl")

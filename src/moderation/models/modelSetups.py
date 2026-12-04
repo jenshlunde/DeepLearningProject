@@ -9,7 +9,7 @@ EMBED_DIM_M = 64
 EMBED_DIM_S = 16
 
 def create_student_model(name: str, vocab_size: int) -> nn.Module:
-    """Create a configured student architecture by its saved model name."""
+    # Define the configurations for different student models. Each configuration specifies the model class and its parameters.
     configurations = {
         "MLP_DeepNarrow_L": (customMLP_wEmbedding, {"embed_dim": EMBED_DIM_L, "layers_array": [512] * 8}),
         "MLP_DeepNarrow_M": (customMLP_wEmbedding, {"embed_dim": EMBED_DIM_M, "layers_array": [256] * 6}),

@@ -1,1 +1,7 @@
 .agents/
+__pycache__/
+*.py[cod]
+/data/
+outputs/checkpoints/
+outputs/logits_cache/
+outputs/predictions/

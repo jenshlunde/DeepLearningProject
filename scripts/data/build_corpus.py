@@ -26,7 +26,7 @@ One JSONL file with each line like:
 
 USAGE
 -----
-    python3 build_corpus.py \\
+    python -m scripts.data.build_corpus \\
         --original "Datafolder/Original data" \\
         --detoxed "Datafolder/Detoxed data" \\
         --detox-antispam "Datafolder/Detoxed and antispam data" \\

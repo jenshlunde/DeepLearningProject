@@ -7,9 +7,9 @@ A VARIANT is one OUTPUT-style folder, laid out like the pipeline's output:
     <root>/tokenizer/STUDENT
 Missing parts are skipped (e.g. a variant with only a teacher).
 
-Run from the project folder (needs jsonDataset.py and modelSetups.py next to it), e.g.
+Run from the project folder after installing the package, e.g.
 
-  python evaluate_variants.py \\
+  python -m scripts.evaluation.evaluate_variants \\
       --variant DA_1layer=D:/models/run1  --variant DA_half=D:/models/run2  --variant noDA_half=D:/models/run3 \\
       --train-jsonl .../jigsaw_data_train.jsonl --test-jsonl .../jigsaw_data_test.jsonl \\
       --out results_variants --compare DA_half noDA_half
@@ -77,7 +77,7 @@ def predict(model, tok, texts, device, batch_size, max_length):
 def load_data(args, preds_dir):
     import torch
     from torch.utils.data import random_split
-    import jsonDataset
+    from moderation.data import jsonDataset
     train_ds = jsonDataset.jigsawDataset(Path(args.train_jsonl))
     n_train = int(0.9 * len(train_ds))
     _, val_subset = random_split(train_ds, [n_train, len(train_ds) - n_train], generator=torch.Generator().manual_seed(args.seed))
@@ -96,7 +96,7 @@ def run_predict(args, preds_dir):
     import torch
     from safetensors.torch import load_file
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
-    import modelSetups
+    from moderation.models import modelSetups
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     val_texts = test_texts = None
