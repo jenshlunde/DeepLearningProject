@@ -36,12 +36,13 @@ def create_student_model(name: str, vocab_size: int) -> nn.Module:
         raise ValueError(f"Unknown student model name: {name}") from error
     return model_class(vocab_size=vocab_size, num_labels=6, name=name, **parameters)
 
+# Custom MLP builds. First it embeds the input into vectors, then it processes them through hidden layers and outputs the scores
 class customMLP_wEmbedding(nn.Module):
     def __init__(self, vocab_size: int, embed_dim: int, num_labels: int = 6, layers_array: Sequence[int] = (), name: str = "customMLP"):
         super().__init__()
         self.name = name
 
-        self.embeddings = nn.Embedding(vocab_size, embed_dim)
+        self.embeddings = nn.Embedding(vocab_size, embed_dim) 
         hidden_layers = []
         
         previous_size = embed_dim                               #First Layer is always the embedding
@@ -52,26 +53,27 @@ class customMLP_wEmbedding(nn.Module):
             ))
             previous_size = layer_size
 
-        self.hidden_layers = nn.Sequential(*hidden_layers)
+        self.hidden_layers = nn.Sequential(*hidden_layers) # Stack the hidden layers into a sequential model
         self.classifier = nn.Linear(previous_size, num_labels)  #End with a linear layer to the number of labels
 
+    # Forward pass function for the MLP model.
     def forward(self, input_ids, attention_mask=None, labels=None, **kwargs):
         x = self.embeddings(input_ids)
 
         if attention_mask is None: 
-            attention_mask = torch.ones_like(input_ids)
+            attention_mask = torch.ones_like(input_ids) # no padding
 
         m = attention_mask.unsqueeze(-1).to(x.dtype)    #Connection from embedding to the MLP
         x = (x * m).sum(1) / m.sum(1).clamp(min=1)      #No padding when batch=1 as in production
                    
-        x = self.hidden_layers(x)
-        logits = self.classifier(x)
+        x = self.hidden_layers(x) # Pass through the hidden layers
+        logits = self.classifier(x) # Produce scores per label
         loss = None
         if labels is not None:
-            loss = nnF.binary_cross_entropy_with_logits(logits, labels.float())
+            loss = nnF.binary_cross_entropy_with_logits(logits, labels.float()) # Compute the loss if labels are provided
         return SequenceClassifierOutput(logits=logits, loss=loss)
 
-
+# Custom Transformer builds. First it embeds the input into vectors, then it processes them through transformer layers and outputs the scores
 class customTransformer(nn.Module):
     def __init__(self, vocab_size: int, embed_dim: int, num_layers: int = 6, d_model: int = 512, dff: int = 2048,
                  num_heads: int = 8, num_labels: int = 6, max_position_embeddings: int = 512, name: str = "customTransformer"):
@@ -81,9 +83,10 @@ class customTransformer(nn.Module):
         if d_model % num_heads != 0:
             raise ValueError("d_model must be divisible by num_heads.")
 
-        self.embeddings = nn.Embedding(vocab_size, embed_dim)
-        self.input_projection = (nn.Identity() if embed_dim == d_model else nn.Linear(embed_dim, d_model))
-        self.position_embeddings = nn.Embedding(max_position_embeddings, d_model)
+        self.embeddings = nn.Embedding(vocab_size, embed_dim) 
+        # Find positions of the embeddings
+        self.input_projection = (nn.Identity() if embed_dim == d_model else nn.Linear(embed_dim, d_model)) 
+        self.position_embeddings = nn.Embedding(max_position_embeddings, d_model) 
 
         encoder_layer = nn.TransformerEncoderLayer(         #Build one transformer layer
             d_model=d_model,
@@ -100,6 +103,7 @@ class customTransformer(nn.Module):
     def forward(self, input_ids, attention_mask=None, labels=None, **kwargs):
         sequence_length = input_ids.size(1)
 
+        # Lenght check
         if sequence_length > self.position_embeddings.num_embeddings:
             raise ValueError(
                 f"Sequence length ({sequence_length}) exceeds the configured "
@@ -110,17 +114,18 @@ class customTransformer(nn.Module):
         x = self.embeddings(input_ids)
         x = self.input_projection(x) + self.position_embeddings(positions)      #Input to transformer is output of embed + positional info
 
-        padding_mask = None
+        padding_mask = None # no padding
         if attention_mask is not None:
             padding_mask = attention_mask == 0
 
+        # Pass through the transformer model
         hidden_state = self.transformer_model(x, src_key_padding_mask=padding_mask)
         pooled_output = hidden_state[:, 0]  # Use the [CLS] token representation.
-        logits = self.classifier(pooled_output)
+        logits = self.classifier(pooled_output) # Produce score per label
 
         loss = None
         if labels is not None:
-            loss = nnF.binary_cross_entropy_with_logits(logits, labels.float())
+            loss = nnF.binary_cross_entropy_with_logits(logits, labels.float()) # Compute the loss
 
         return SequenceClassifierOutput(logits=logits, loss=loss)
 

@@ -42,9 +42,7 @@ class TextCollator:
             max_length=self.max_length,
             return_tensors="pt",
         )
-
-
-class DualDistillationCollator:
+# Prepares labeled and unlabeled batches for distillation.class DualDistillationCollator:
     def __init__(self, tokenizer, max_length = 512):
         self.tokenizer = tokenizer
         self.max_length = max_length
@@ -99,6 +97,7 @@ class DualDistillationCollator:
         tokenized["labeled_mask"] = torch.tensor(labeled, dtype=torch.bool)
         return tokenized
 
+# MlmCollator is custom, because it first tokenizes the text and then makes into tensors
 class MlmCollator:
     def __init__(self, tokenizer, max_length = 512, mlm_probability = 0.15, max_chunks = 1, 
                  random_start = True, chars_per_token_cap = 6):
@@ -114,7 +113,7 @@ class MlmCollator:
     def __call__(self, batch):
         chunks = []
 
-        for messages in batch:
+        for messages in batch: 
             start = random.randrange(len(messages)) if self.random_start else 0     #to avoid seeing the same text every epoch
             text = "\n".join(messages[start:])[:self.char_cap]                      #limits the number of characters to be tokenized
                         
@@ -129,6 +128,7 @@ class MlmCollator:
 
         return self.data_collator(chunks)
 
+# Custom collator for supervised learning, returns a batch of tokenized text and labels
 class SupervisedCollator:
     def __init__(self, tokenizer, max_length=None):
         self.tokenizer = tokenizer

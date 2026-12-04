@@ -27,9 +27,8 @@ with warnings.catch_warnings():
 def eval_sigmoid_05(logits):
     return torch.sigmoid(logits) > 0.5
 
-
+# here we compute different metrics such as accuracy, precision, recall and f1 scores
 def compute_multilabel_metrics(prediction):
-    """Metrics callback for Hugging Face Trainer.evaluate()."""
     logits = prediction.predictions
     labels = np.asarray(prediction.label_ids).astype(bool)
     if isinstance(logits, tuple):
@@ -358,7 +357,7 @@ def _directory_size_bytes(path):
 def synchronize(device: torch.device):
     if device.type == "cuda":
         torch.cuda.synchronize(device)
-
+# evaluate based on model provided
 def evaluate_multilabel_model(model: torch.nn.Module, dataset: Dataset, collator, device: torch.device, 
                               batch_size: int = 8, num_workers: int = 0, threshold: float = 0.5, 
                               label_names = None, model_path = None, warmup_batches: int = 2, max_batches = None):
@@ -631,7 +630,7 @@ class CachedLogitsDataset(Dataset):
             "labels": self.labels[idx] if self.labels is not None else None,
             "logits": self.logits[idx]
         }
-
+# Make list of cached logits
 def cache_logits(model: torch.nn.Module, dataset: Dataset, collator, cache_path: Path, batch_size: int, device: torch.device, seed: int = 42) -> CachedLogitsDataset:    
     if cache_path.exists():                                 #If the data already exists, just load and return it
         print(f"Loading cached logits from {cache_path}")
@@ -643,10 +642,10 @@ def cache_logits(model: torch.nn.Module, dataset: Dataset, collator, cache_path:
 
     for index in range(len(dataset)):
         item = dataset[index]
-        if isinstance(item, Mapping):                       #If the item is a mapping (like the jigsaw dataset?), extract the text and labels
+        if isinstance(item, Mapping):                       # If the item is a mapping (like a dict), extract the text and labels
             texts.append(item["text"])
             labels.append(item.get("labels"))
-        elif isinstance(item, tuple) and len(item) == 2:    #If the item is a tuple (like the jigsaw dataset?), extract the text and labels
+        elif isinstance(item, tuple) and len(item) == 2:    #If the item is a tuple, extract the text and labels
             texts.append(item[0])
             labels.append(item[1])
         else:                                               #Otherwise, there's no label, like the jef1056 dataset
@@ -654,7 +653,7 @@ def cache_logits(model: torch.nn.Module, dataset: Dataset, collator, cache_path:
             labels.append(None)
 
     if all(item_label is not None for item_label in labels):
-        labels = torch.stack(labels)
+        labels = torch.stack(labels) # If all items have labels, stack them into a tensor
     elif any(item_label is not None for item_label in labels):
         raise ValueError("A dataset must provide labels for every item or for none of them.")
     else:
