@@ -175,8 +175,9 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     # region 3.2 Teacher model(s)
     # ------------------------------------------------------------------------------
     TEACHER_BASE = "answerdotai/ModernBERT-base" # this is the model we want to use for the teacher
-    STUDENT_BASE = "bert-base-uncased" # this is the similar model we want to use for the student but uncased means it doesnt have the model weights
-    # variables to be filled in later
+    STUDENT_BASE = "bert-base-uncased" # this is the smaller similar model we might use for the student tokenizer
+
+    # intiliazing variables here to they're available globally later and can be checked if they're actually initialized later
     teacher_model = None
     student_models = []
     teacher_tokenizer = None
@@ -194,7 +195,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
             print("- PHASE 1 : DOMAIN ADAPTATION OF TEACHER MODEL -")
             print("\n\n")
 
-        # MLM models automatically uses CrossEntropyLoss with ignore_index=-100 for masked tokens, so we don't need to specify loss function here.
+        # MLM models automatically uses CrossEntropyLoss for masked tokens, so we don't need to specify loss function here.
         # (instantiate teacher model as as MLM and create the tokenizer)
         teacher_mlm = AutoModelForMaskedLM.from_pretrained(TEACHER_BASE) # Load the teacher model for masked language modeling (MLM) from the specified base model
         teacher_tokenizer = AutoTokenizer.from_pretrained(TEACHER_BASE) # Load the tokenizer for the teacher model from the specified base model
@@ -204,7 +205,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
 
         # region 3.2.1.1 unlabeled dataloader
         # -----------------------------------------------------------------------------
-        data_loader_t0 = time.perf_counter() # Start timer for data loading - to see how long it takes
+        data_loader_t0 = time.perf_counter() # Start timer for data loading - to see how long it takes for debugging purposes
         jef1056_dataset = jsonDataset.jef1056dataset(JEF_1056_DATASET_PATH) # load discord dataset
         # Split the dataset into training and validation sets (90% for training, 10% for validation)
         jef_train_size = int(0.9 * len(jef1056_dataset)) 
@@ -217,13 +218,13 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
 
         mlm_collator = jsonDataset.MlmCollator(teacher_tokenizer, max_length=args.max_length_da) # make a data collator for MLM tokenized
 
-        data_loader_t1 = time.perf_counter() # stop the time and prinout how long it took 
+        data_loader_t1 = time.perf_counter() # stop the time and prinout how long it took (debugging)
         if local_rank == 0:
             print(f"Data loading time: {data_loader_t1 - data_loader_t0:.2f} seconds")
 
         # region 3.2.1.2 Model setup
         #--------------------------------------------------------------------------------
-        # Freeze some of the model to lighten work / use some of the existing knowledge from the model - half of the encoder layers - we dont freeze any embedding as that is what learns words
+        # Freeze some of the model to lighten work / use some of the existing knowledge from the model - this time half of the encoder layers - we dont freeze any embedding as that is what learns words
         num_layers_DA = len(teacher_mlm.model.layers) // 2 # frezze half
         modelFunctions.freeze_layers(teacher_mlm, freeze_embeddings=False, keep_last=num_layers_DA, verbose=True) # actually freeze it
 
@@ -413,22 +414,27 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
             student_tokenizer = AutoTokenizer.from_pretrained(TOKENIZER_STUDENT_PATH) # tokenize
         else:
             base = AutoTokenizer.from_pretrained(STUDENT_BASE)           # reuse BERT's pipeline
-            student_tokenizer = base.train_new_from_iterator(modelFunctions.student_text_iterator(jef_train, jigsaw_train), vocab_size=STUDENT_VOCAB_SIZE)
+            student_tokenizer = base.train_new_from_iterator(modelFunctions.student_text_iterator(jef_train, jigsaw_train), vocab_size=STUDENT_VOCAB_SIZE) #train a custom one
             student_tokenizer.model_max_length = args.max_length_da      
-            student_tokenizer.save_pretrained(TOKENIZER_STUDENT_PATH)    
+            student_tokenizer.save_pretrained(TOKENIZER_STUDENT_PATH)    #and save it for later use
 
         #Sanity check for tokenizer
         token_size = len(student_tokenizer)
         print(f"Student vocab: {token_size}")
         sample = [t for t, _ in itertools.islice(iter(jigsaw_train), 1000)]
-        def average_tokens(tokenizer):
-            token_lengths = [len(input_ids) for input_ids in tokenizer(sample)["input_ids"]]
-            return sum(token_lengths) / len(token_lengths)
+
+        #Get total length of the tokens
+        teacher_token_lengths = [len(input_ids) for input_ids in teacher_tokenizer(sample)["input_ids"]]
+        student_token_lengths = [len(input_ids) for input_ids in student_tokenizer(sample)["input_ids"]]
+
+        #Find average length of tokens
+        avg_teacher_tokens = sum(teacher_token_lengths) / len(teacher_token_lengths)
+        avg_student_tokens = sum(student_token_lengths) / len(student_token_lengths)
 
         print(
             f"avg tokens per Jigsaw comment: "
-            f"teacher {average_tokens(teacher_tokenizer):.1f}, "
-            f"student {average_tokens(student_tokenizer):.1f}"
+            f"teacher {avg_teacher_tokens:.1f}, "
+            f"student {avg_student_tokens:.1f}"
         )
 
 
@@ -494,7 +500,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
         with open(STUDENT_NAMES_PATH, 'w') as f:    #Save student model names and paths to a JSON file for reference
             json.dump({"names": student_models_names, "paths": [str(p) for p in student_models_paths]}, f)
 
-        print(f"{len(student_models)} student models initialized for distillation")
+        print(f"{len(student_models)} student models initialized for distillation")     #sanity check - should be 18 for full run, 5 for test run
 
         # region 3.3.3 Distillation / Training of student models
         # --------------------------------------------------------------------------------------------------
@@ -613,7 +619,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
             label_names=label_names,
             model_path=TL_MODEL_PATH,
         )
-        print("\nTeacher metrics:")
+        print("\nTeacher metrics:")                #print teacher metrics 
         print(teacher_metrics)
         print("Teacher end-to-end benchmark:")
         print(teacher_benchmark["benchmark"])
@@ -626,7 +632,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
             "teacher_benchmark": teacher_benchmark,
         }
     
-        with (evaluation_path / "evaluation_results.json").open("w", encoding="utf-8") as evaluation_file:
+        with (evaluation_path / "evaluation_results.json").open("w", encoding="utf-8") as evaluation_file:      #save teacher metrics
             json.dump(evaluation_report, evaluation_file, indent=2)
         print(f"Teacher evaluation saved to {evaluation_path / 'evaluation_results.json'}")    
         teacher_model.cpu()
@@ -658,9 +664,9 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
                 weights_path = student_path / "model.safetensors"
                 if not weights_path.exists():
                     raise FileNotFoundError(f"Student weights not found: {weights_path}")
-                student_model = modelSetups.create_student_model(student_models_names[student_index],vocab_size=len(student_tokenizer))
-                student_model.load_state_dict(load_file(str(weights_path), device="cpu"))
-                student_model.to(device)
+                student_model = modelSetups.create_student_model(student_models_names[student_index],vocab_size=len(student_tokenizer))     #create student
+                student_model.load_state_dict(load_file(str(weights_path), device="cpu"))                                                   #load weights
+                student_model.to(device)                                                                                                    #send to GPU
             
             model_name = student_models_names[student_index]
             print(f"\n\nEvaluating student model {student_index + 1}: {model_name}")
@@ -693,7 +699,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
                 label_names=label_names,
                 model_path=student_path,
             )
-            print(f"\nStudent {student_index + 1} metrics:")
+            print(f"\nStudent {student_index + 1} metrics:")                #print current student metrics
             print(student_metrics)
             print(f"Student {student_index + 1} end-to-end benchmark:")
             print(student_benchmark["benchmark"])
@@ -706,7 +712,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
                 "student_benchmark": student_benchmark,
             }
             
-            with (evaluation_path / "evaluation_results.json").open("w", encoding="utf-8") as evaluation_file:
+            with (evaluation_path / "evaluation_results.json").open("w", encoding="utf-8") as evaluation_file: #save current student metrics
                 json.dump(evaluation_report, evaluation_file, indent=2)
             print(f"Student evaluation saved to {evaluation_path / 'evaluation_results.json'}")
             
