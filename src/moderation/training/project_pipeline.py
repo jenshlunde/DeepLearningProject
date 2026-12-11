@@ -421,8 +421,15 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
         token_size = len(student_tokenizer)
         print(f"Student vocab: {token_size}")
         sample = [t for t, _ in itertools.islice(iter(jigsaw_train), 1000)]
-        avg = lambda tok: sum(len(x) for x in tok(sample)["input_ids"]) / len(sample)
-        print(f"avg tokens per Jigsaw comment: teacher {avg(teacher_tokenizer):.1f}, student {avg(student_tokenizer):.1f}")
+        def average_tokens(tokenizer):
+            token_lengths = [len(input_ids) for input_ids in tokenizer(sample)["input_ids"]]
+            return sum(token_lengths) / len(token_lengths)
+
+        print(
+            f"avg tokens per Jigsaw comment: "
+            f"teacher {average_tokens(teacher_tokenizer):.1f}, "
+            f"student {average_tokens(student_tokenizer):.1f}"
+        )
 
 
         # region 3.3.2 Model setups
