@@ -11,7 +11,7 @@ from transformers import Trainer
 import itertools
 
 
-with warnings.catch_warnings():
+with warnings.catch_warnings():     #To suppress FutureWarning from import
     warnings.filterwarnings(
         "ignore",
         message=r"`torch\.jit\.script` is deprecated.*",
@@ -24,7 +24,7 @@ with warnings.catch_warnings():
         multilabel_accuracy,
     )
 
-def eval_sigmoid_05(logits):
+def eval_sigmoid_05(logits):        #Thresholding function
     return torch.sigmoid(logits) > 0.5
 
 # here we compute different metrics such as accuracy, precision, recall and f1 scores
@@ -87,7 +87,7 @@ def compute_multilabel_metrics(prediction):
     })
     return metrics
 
-
+#Custom training function - decrepated - we switched to established Hugging Face class 
 def train_model_unsupervised(model, optimizer, dataloader, device, loss_fn=None, prints=0):
     model.to(device)
     model.train()
@@ -136,7 +136,7 @@ def train_model_unsupervised(model, optimizer, dataloader, device, loss_fn=None,
 
     return avg_loss
 
-
+#Custom validation function - decrepated - we switched to established Hugging Face class 
 def validate_model_unsupervised(model, dataloader, device, loss_fn=None, prints=0):
     model.to(device)
     model.eval()
@@ -182,6 +182,7 @@ def validate_model_unsupervised(model, dataloader, device, loss_fn=None, prints=
     return avg_loss
 
 
+#Custom training function - decrepated - we switched to established Hugging Face class 
 def train_model_supervised(model, optimizer, loss_fn, dataloader, device, eval_func = eval_sigmoid_05, prints=0):
     model.to(device)                                            #Move model to device
     model.train()                                               #Set model to training mode
@@ -232,6 +233,7 @@ def train_model_supervised(model, optimizer, loss_fn, dataloader, device, eval_f
     return avg_loss, avg_accuracy_total, avg_accuracy_individual
 
 
+#Custom validation function - decrepated - we switched to established Hugging Face class 
 def validate_model_supervised(model, loss_fn, dataloader, device, eval_func = eval_sigmoid_05, prints=0):
     model.to(device)                            # Move model to device
     model.eval()                                # Set model to eval
@@ -274,7 +276,7 @@ def validate_model_supervised(model, loss_fn, dataloader, device, eval_func = ev
     return val_avg_loss, val_avg_accuracy_total, val_avg_accuracy_individual
 
 
-    
+#Custom testing function - decrepated - we switched to established Hugging Face Trainer class    
 def test_model_supervised(model, loss_fn, dataloader, device, eval_func = eval_sigmoid_05, prints=0):
     model.to(device)                            # Move model to device
     model.eval()                                # Set model to eval
@@ -316,7 +318,7 @@ def test_model_supervised(model, loss_fn, dataloader, device, eval_func = eval_s
 
     return test_avg_loss, test_avg_accuracy_total, test_avg_accuracy_individual
 
-
+#Custom function to track peak memory usage of a model - used in evaluate_multilabel_model 
 def _process_rss_bytes():
     try:
         import psutil
@@ -348,16 +350,20 @@ def _process_rss_bytes():
             return counters.WorkingSetSize if success else None
         return None
 
-
+#Helper function to find the size of a model
 def _directory_size_bytes(path):
     if path is None or not Path(path).exists():
         return None
     return sum(file.stat().st_size for file in Path(path).rglob("*") if file.is_file())
 
+
+#Helper function to synchronize CUDA operations for accurate timing - needed to track latency of models
 def synchronize(device: torch.device):
     if device.type == "cuda":
         torch.cuda.synchronize(device)
 # evaluate based on model provided
+
+# Evaluate function for models 
 def evaluate_multilabel_model(model: torch.nn.Module, dataset: Dataset, collator, device: torch.device, 
                               batch_size: int = 8, num_workers: int = 0, threshold: float = 0.5, 
                               label_names = None, model_path = None, warmup_batches: int = 2, max_batches = None):
@@ -383,25 +389,25 @@ def evaluate_multilabel_model(model: torch.nn.Module, dataset: Dataset, collator
     peak_rss = _process_rss_bytes()
     data_iterator = iter(dataloader)
 
-    with torch.no_grad():
+    with torch.no_grad():       #No need to update model when evaluating
         batch_index = 0
         while max_batches is None or batch_index < max_batches: #While more batches
 
             start_t = time.perf_counter()                         #Timer here to also include data loading time
 
             try:
-                batch = next(data_iterator)
+                batch = next(data_iterator)                     #goes through all available batches
             except StopIteration:
                 break
 
             labels = batch.pop("labels").to(device).float()
             model_inputs = {key: value.to(device) for key, value in batch.items()}
 
-            model_t = time.perf_counter() - start_t
+            model_t = time.perf_counter() - start_t             #tracking time to evaluate latency
             synchronize(device)
             logits = model(**model_inputs).logits
             synchronize(device)
-            elapsed_t_w_data  = time.perf_counter() - start_t
+            elapsed_t_w_data  = time.perf_counter() - start_t   #time to evaluate latency including data loading time
             elapsed_t_wo_data = elapsed_t_w_data - model_t
 
             logits_all.append(logits.detach().cpu())
@@ -416,13 +422,14 @@ def evaluate_multilabel_model(model: torch.nn.Module, dataset: Dataset, collator
                 timed_seconds_w_data += elapsed_t_w_data
                 timed_seconds_wo_data += elapsed_t_wo_data
             current_rss = _process_rss_bytes()
-            if current_rss is not None:
+            if current_rss is not None:                         #update model size if larger than previous peak
                 peak_rss = max(peak_rss or current_rss, current_rss)
             batch_index += 1
 
     if total_samples == 0:
         raise ValueError("Cannot evaluate a model on an empty dataset.")
 
+    #bookkeeping
     logits = torch.cat(logits_all)
     labels = torch.cat(labels_all).bool()
     predictions = torch.sigmoid(logits)
@@ -473,6 +480,8 @@ def evaluate_multilabel_model(model: torch.nn.Module, dataset: Dataset, collator
         },
     }
 
+
+#Custom testing function - decrepated - use distilltrainer/dualdistilltrainer class instead
 def train_model_distill(student_model, teacher_model, optimizer, dataloader, device, alpha, temperature, eval_func=eval_sigmoid_05, prints=0):
     student_model.to(device)
     student_model.train()
@@ -525,7 +534,7 @@ def train_model_distill(student_model, teacher_model, optimizer, dataloader, dev
 
     return student_avg_loss, student_avg_accuracy_total, student_avg_accuracy_individual
 
-
+#Custom validation function - decrepated - dualdistilltrainer class instead
 def validate_model_distillation(student_model, teacher_model, dataloader, device, alpha, temperature, eval_func=eval_sigmoid_05, prints=0):
     student_model.to(device)
     student_model.eval()
@@ -572,6 +581,7 @@ def validate_model_distillation(student_model, teacher_model, dataloader, device
         )
     return avg_loss, avg_accuracy_total, avg_accuracy_individual
 
+# Helper function to freeze layers of a model, optionally freezing embeddings and keeping the last few layers trainable.
 def freeze_layers(model: torch.nn.Module, freeze_embeddings: bool = True, keep_last: int = 0, verbose: bool = False, return_trainable: bool = False):
     
     backbone = getattr(model, "base_model", None)           # Hugging Face models use ``base_model``
@@ -580,12 +590,12 @@ def freeze_layers(model: torch.nn.Module, freeze_embeddings: bool = True, keep_l
 
     embeddings = getattr(backbone, "embeddings", None)
 
-    if freeze_embeddings:
+    if freeze_embeddings:                                   #Freeze the embeddings if they exist and freeze_embeddings is True
         if embeddings is not None:
             for parameter in embeddings.parameters():
                 parameter.requires_grad = False
 
-    if keep_last is not None:
+    if keep_last is not None:                               #Freeze all trasnformer layers except the last n (keep_last)
         if keep_last < 0:
             raise ValueError("keep_last must be non-negative.")
         layers = getattr(backbone, "layers", None)
@@ -601,19 +611,21 @@ def freeze_layers(model: torch.nn.Module, freeze_embeddings: bool = True, keep_l
             for parameter in layer.parameters():
                 parameter.requires_grad = False
 
-
-    if verbose:
+    # Print out the number of total, trainable, and frozen parameters if verbose 
+    if verbose: 
         total_params = sum(p.numel() for p in model.parameters())
         trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
         frozen_params = total_params - trainable_params
         print(f"Total parameters: {total_params}, Trainable parameters: {trainable_params}, Frozen parameters: {frozen_params}, Trainable: {(trainable_params / total_params) * 100:.2f}%")
 
+    # Return a list of trainable parameters if requested
     if return_trainable:
         trainable_params_list = filter(lambda p: p.requires_grad, model.parameters())
         return trainable_params_list
     else:
         return None
 
+#Cache logits dataset class to store seed, texts, labels, and logits for later use - to avoid recomputing logits for the same dataset and model combination, i.e. teacher in the distillation loop
 class CachedLogitsDataset(Dataset):
     def __init__(self, seed, texts, labels, logits):
         self.seed = seed
@@ -676,7 +688,7 @@ def cache_logits(model: torch.nn.Module, dataset: Dataset, collator, cache_path:
     torch.save(dataset_logits, cache_path)                  #Save the dataset_logits dictionary to the specified cache_path
     return CachedLogitsDataset(seed, texts, labels, logits_cat)
 
-
+#Custom distillation trainer class - decrepated - use dualdistilltrainer class instead
 class DistillationTrainer(Trainer):
     def __init__(self, *args, alpha: float = .5, temperature: float = 2., **kwargs):
         super().__init__(*args, **kwargs)                                               #Initialize the base Trainer class with args and kwargs
@@ -738,6 +750,7 @@ class DualDistillationTrainer(Trainer):
 
 N_DISCORD_MESSAGES = 1_000_000          # cap so Discord doesn't drown out Jigsaw
 
+#Helper function to splits messages that were bundled together in a single message, also discard the usernames from messages
 def student_text_iterator(unlabeled_set, labeled_set):
     # Training splits only (no val leakage). Strip "Username: " and split bundled sends.
     discord = (part
