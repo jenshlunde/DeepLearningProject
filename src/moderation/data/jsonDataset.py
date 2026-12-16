@@ -232,15 +232,6 @@ if __name__ == "__main__":
     batch_size = 4
 
     dataset_jigsaw = jigsawDataset("C:/Users/jensh/Desktop/Kaggle_disord_data_v3/jigsaw-toxic-comment-classification-challenge/versions/1/jigsaw_data_combined.jsonl")
-#    dataset_jef1056 = jef1056dataset("C:/Users/jensh/Desktop/Kaggle_disord_data_v3/discord-v3-antispam_shortRun.jsonl")
-
-#    jef1056_loader = torch.utils.data.DataLoader(
-#        dataset_jef1056,
-#        batch_size=batch_size,
-#        shuffle=True,
-#        num_workers=2,
-#        collate_fn=collate_messages,
-#    )
 
     jigsaw_loader = torch.utils.data.DataLoader(
         dataset_jigsaw,
@@ -249,13 +240,6 @@ if __name__ == "__main__":
         num_workers=4,
     )
    
-
-#    jef1056_dataiter = iter(jef1056_loader)
-#    for i in range(2):
-#        batch = next(jef1056_dataiter)
-#        for convo in batch:
-#            print(f"############# JEF1056 [{i}] ############  {convo}")
-
 
     jigsaw_dataiter = iter(jigsaw_loader)
     for i in range(2):
