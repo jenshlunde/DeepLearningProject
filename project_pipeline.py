@@ -17,9 +17,10 @@ import json
 import os
 import time                                                         
 
-from moderation.data import data_splits, jsonDataset
-from moderation.models import modelSetups
-from moderation.training import modelFunctions
+import jsonDataset                                                  #Homegrown dataset class for reading json files
+import modelFunctions                                               #Homegrown functions for models: train, val, test, ...
+import modelSetups                                                  #Homegrown model setups: MLP, CNN, RNN, ...
+import data_splits
 # endregion Imports
 
 # region 2. Arguments

@@ -1,3 +1,5 @@
+"""Shared deterministic dataset split helpers."""
+
 from typing import List, Tuple
 
 import torch
